@@ -2,6 +2,7 @@ package com.drip.store.config;
 
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import java.security.Key;
 import java.util.Date;
@@ -9,12 +10,13 @@ import java.util.Date;
 @Component
 public class JwtUtil {
 
-    // Secret key — in Stage 6 move this to application.properties
-    private static final String SECRET = "dripstore_super_secret_key_2026_secure";
+    // Signing secret, injected from jwt.secret (JWT_SECRET in the environment)
+    @Value("${jwt.secret}")
+    private String secret;
     private static final long EXPIRATION = 1000 * 60 * 60 * 24; // 24 hours in ms
 
     private Key getSigningKey() {
-        return Keys.hmacShaKeyFor(SECRET.getBytes());
+        return Keys.hmacShaKeyFor(secret.getBytes());
     }
 
     // Generate a JWT token for a given email

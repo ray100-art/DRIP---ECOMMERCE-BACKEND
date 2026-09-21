@@ -14,18 +14,18 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @Component
 public class MpesaConfig {
 
-    // ── Sandbox Credentials ──────────────────────────────────────
-    public static final String CONSUMER_KEY    = "GzkGNBHCsxoFBObIBxNqCmfPdDNbLFvN";
-    public static final String CONSUMER_SECRET = "oAmalNKoFfBKRWbS";
-    public static final String SHORTCODE       = "174379";
-    public static final String PASSKEY         = "bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919";
+    // ── Credentials, read from the environment (see .env.example) ──
+    public static final String CONSUMER_KEY    = env("MPESA_CONSUMER_KEY", "");
+    public static final String CONSUMER_SECRET = env("MPESA_CONSUMER_SECRET", "");
+    public static final String SHORTCODE       = env("MPESA_SHORTCODE", "174379");
+    public static final String PASSKEY         = env("MPESA_PASSKEY", "");
 
     // ── Sandbox Endpoints ────────────────────────────────────────
     public static final String AUTH_URL     = "https://sandbox.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials";
     public static final String STK_PUSH_URL = "https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processrequest";
 
     // ── Callback URL (update with your public URL or ngrok URL) ──
-    public static final String CALLBACK_URL = "https://your-ngrok-url.ngrok.io/api/mpesa/callback";
+    public static final String CALLBACK_URL = env("MPESA_CALLBACK_URL", "https://your-ngrok-url.ngrok.io/api/mpesa/callback");
 
     private final HttpClient  httpClient = HttpClient.newHttpClient();
     private final ObjectMapper mapper    = new ObjectMapper();
@@ -35,6 +35,9 @@ public class MpesaConfig {
      * Token expires after 1 hour — for production, cache this with a scheduler.
      */
     public String getAccessToken() throws IOException, InterruptedException {
+        if (CONSUMER_KEY.isBlank() || CONSUMER_SECRET.isBlank()) {
+            throw new IOException("M-Pesa is not configured: set MPESA_CONSUMER_KEY and MPESA_CONSUMER_SECRET");
+        }
         String credentials = CONSUMER_KEY + ":" + CONSUMER_SECRET;
         String encoded     = Base64.getEncoder().encodeToString(credentials.getBytes());
 
@@ -52,5 +55,10 @@ public class MpesaConfig {
 
         JsonNode json = mapper.readTree(response.body());
         return json.get("access_token").asText();
+    }
+
+    private static String env(String name, String fallback) {
+        String value = System.getenv(name);
+        return (value == null || value.isBlank()) ? fallback : value;
     }
 }
