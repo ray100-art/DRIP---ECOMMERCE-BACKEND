@@ -5,7 +5,7 @@ catalogue, orders, and mobile-money checkout through **M-Pesa STK Push** (Lipa N
 Online). It is built with Spring Boot 3 and serves the
 [DRIP storefront](https://github.com/ray100-art/DRIP--ECOMMERCE-FRONTED).
 
-![Java](https://img.shields.io/badge/Java-17-orange) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.2-6DB33F) ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1)
+[![Build](https://github.com/ray100-art/DRIP---ECOMMERCE-BACKEND/actions/workflows/build.yml/badge.svg)](https://github.com/ray100-art/DRIP---ECOMMERCE-BACKEND/actions/workflows/build.yml) ![Java](https://img.shields.io/badge/Java-17-orange) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.2-6DB33F) ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1)
 
 ## Features
 
