@@ -1,14 +1,13 @@
 package com.drip.store.model;
 
-import jakarta.persistence.*;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-import lombok.AllArgsConstructor;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
 
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
+/** One line of an order. Name, photo and price are copied so the order stays correct if the product changes. */
+@Getter
+@Setter
 @Entity
 @Table(name = "order_items")
 public class OrderItem {
@@ -17,16 +16,18 @@ public class OrderItem {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private String productId;
+    private Long productId;
     private String name;
-    private String brand;
-    private String emoji;
-    private double price;
+    @Column(length = 500)
+    private String imageUrl;
+    private String size;
+    private String color;
+    private double unitPrice;
     private int qty;
+    private double lineTotal;
 
-    // Links this item back to its order
     @ManyToOne
     @JoinColumn(name = "order_id")
-    @JsonIgnore   // prevents infinite loop when converting to JSON
+    @JsonIgnore
     private Order order;
 }

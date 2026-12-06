@@ -1,73 +1,76 @@
 package com.drip.store.controller;
 
+import com.drip.store.dto.CheckoutRequest;
 import com.drip.store.model.Order;
 import com.drip.store.repository.OrderRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.drip.store.service.EmailService;
+import com.drip.store.service.OrderService;
+import com.drip.store.service.RateLimiter;
+import com.drip.store.web.ApiException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/orders")
 public class OrderController {
 
-    @Autowired
-    private OrderRepository orderRepository;
+    private final OrderService orderService;
+    private final OrderRepository orders;
+    private final EmailService emails;
+    private final RateLimiter limiter;
 
-    // ── POST /api/orders ───────────────────────────────────────────────
-    // Called by checkout.js when user places an order
+    public OrderController(OrderService orderService, OrderRepository orders, EmailService emails, RateLimiter limiter) {
+        this.orderService = orderService;
+        this.orders = orders;
+        this.emails = emails;
+        this.limiter = limiter;
+    }
+
+    /** Checkout. Works for guests and signed-in shoppers. */
     @PostMapping
-    public ResponseEntity<Order> createOrder(@RequestBody Order order) {
-        order.setCreatedAt(LocalDateTime.now());
-        order.setStatus("pending");
-        Order savedOrder = orderRepository.save(order);
-        return ResponseEntity.status(HttpStatus.CREATED).body(savedOrder);
+    public ResponseEntity<Order> place(@Valid @RequestBody CheckoutRequest body, Authentication auth, HttpServletRequest request) {
+        // Orders hold stock, so stop one device from reserving the whole shop.
+        limiter.hit("order:ip:" + request.getRemoteAddr(), 10, 3600,
+                "You've placed a lot of orders in a short time. Please wait a while or contact us to order more.");
+        String email = auth == null || auth instanceof AnonymousAuthenticationToken ? null : auth.getName();
+        Order order = orderService.place(body, email);
+        emails.orderPlaced(order);
+        return ResponseEntity.status(HttpStatus.CREATED).body(order);
     }
 
-    // ── GET /api/orders ────────────────────────────────────────────────
-    // Admin: returns all orders
-    @GetMapping
-    public List<Order> getAllOrders() {
-        return orderRepository.findAll();
+    /** The signed-in shopper's orders. */
+    @GetMapping("/mine")
+    public List<Order> mine(Authentication auth) {
+        return orders.findByUserEmailOrderByCreatedAtDesc(auth.getName());
     }
 
-    // ── GET /api/orders/{id} ───────────────────────────────────────────
-    @GetMapping("/{id}")
-    public ResponseEntity<Order> getOrderById(@PathVariable Long id) {
-        return orderRepository.findById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    /** An order opened from its private link (the token is only given to the person who placed it). */
+    @GetMapping("/track/{token}")
+    public Order track(@PathVariable String token) {
+        return byToken(token);
     }
 
-    // ── PUT /api/orders/{id}/status ────────────────────────────────────
-    // Admin: update order status (pending → processing → shipped → delivered)
-    // Body: { "status": "shipped" }
-    @PutMapping("/{id}/status")
-    public ResponseEntity<Order> updateOrderStatus(
-            @PathVariable Long id,
-            @RequestBody Map<String, String> body
-    ) {
-        return orderRepository.findById(id).map(order -> {
-            String newStatus = body.get("status");
-            if (newStatus != null && !newStatus.isBlank()) {
-                order.setStatus(newStatus);
-                orderRepository.save(order);
-            }
-            return ResponseEntity.ok(order);
-        }).orElse(ResponseEntity.notFound().build());
-    }
-
-    // ── DELETE /api/orders/{id} ────────────────────────────────────────
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteOrder(@PathVariable Long id) {
-        if (!orderRepository.existsById(id)) {
-            return ResponseEntity.notFound().build();
+    /** Shoppers can cancel an order until it is paid or being prepared. */
+    @PostMapping("/track/{token}/cancel")
+    public Order cancel(@PathVariable String token) {
+        Order order = byToken(token);
+        if (Order.PAID.equals(order.getPaymentStatus())) {
+            throw ApiException.conflict("This order is already paid. Please contact us to cancel it.");
         }
-        orderRepository.deleteById(id);
-        return ResponseEntity.noContent().build();
+        if (!Order.PENDING.equals(order.getStatus()) && !Order.CONFIRMED.equals(order.getStatus())) {
+            throw ApiException.conflict("This order is already being prepared. Please contact us.");
+        }
+        return orderService.cancel(order, "Cancelled by customer");
+    }
+
+    private Order byToken(String token) {
+        return orders.findByPublicToken(token).orElseThrow(() -> ApiException.notFound("We couldn't find that order"));
     }
 }

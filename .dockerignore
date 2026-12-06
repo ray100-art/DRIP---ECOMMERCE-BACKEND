@@ -1,0 +1,7 @@
+target/
+data/
+.git/
+.github/
+.mvn/wrapper/maven-wrapper.jar
+.env
+*.md

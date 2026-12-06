@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, professional-store]
   pull_request:
 
 jobs:
@@ -15,7 +15,6 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      # Compiles and packages the app. Tests are skipped here because they need
-      # a live database/API key that CI doesn't have.
-      - name: Build
-        run: mvn -B -DskipTests package
+      # Tests run against an in-memory H2 database, so no secrets are needed.
+      - name: Build and test
+        run: mvn -B verify

@@ -2,83 +2,61 @@ package com.drip.store.controller;
 
 import com.drip.store.model.Product;
 import com.drip.store.repository.ProductRepository;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
+import com.drip.store.web.ApiException;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
 
+/** The public catalogue. Only active products are visible. */
 @RestController
 @RequestMapping("/api/products")
 public class ProductController {
 
-    @Autowired
-    private ProductRepository productRepository;
+    private final ProductRepository products;
 
-    // ── GET /api/products ──────────────────────────────────────────────
-    // Supports ?category=men and ?search=hoodie
+    public ProductController(ProductRepository products) {
+        this.products = products;
+    }
+
     @GetMapping
-    public List<Product> getAllProducts(
-            @RequestParam(required = false) String category,
-            @RequestParam(required = false) String search
-    ) {
-        if (search != null && !search.isBlank()) {
-            return productRepository
-                    .findByNameContainingIgnoreCaseOrBrandContainingIgnoreCase(search, search);
+    public ResponseEntity<List<Product>> list(@RequestParam(required = false) String category,
+                                              @RequestParam(required = false) String q) {
+        List<Product> result = products.findByActiveTrueOrderByCreatedAtDesc();
+        if (category != null && !category.isBlank() && !category.equalsIgnoreCase("all")) {
+            result = result.stream().filter(p -> p.getCategory().equalsIgnoreCase(category.trim())).toList();
         }
-        if (category != null && !category.equals("all")) {
-            return productRepository.findByCategory(category);
+        if (q != null && !q.isBlank()) {
+            String term = q.trim().toLowerCase();
+            result = result.stream().filter(p -> contains(p.getName(), term) || contains(p.getBrand(), term)
+                    || contains(p.getCategory(), term) || contains(p.getDescription(), term)).toList();
         }
-        return productRepository.findAll();
+        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(60, TimeUnit.SECONDS)).body(result);
     }
 
-    // ── GET /api/products/{id} ─────────────────────────────────────────
+    @GetMapping("/categories")
+    public List<Map<String, Object>> categories() {
+        Map<String, List<Product>> byCategory = new TreeMap<>();
+        for (Product p : products.findByActiveTrueOrderByCreatedAtDesc()) {
+            byCategory.computeIfAbsent(p.getCategory(), k -> new ArrayList<>()).add(p);
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        byCategory.forEach((name, list) -> {
+            String image = list.stream().filter(Product::isFeatured).map(Product::getImageUrl).filter(Objects::nonNull)
+                    .findFirst().orElse(list.get(0).getImageUrl());
+            out.add(Map.of("name", name, "count", list.size(), "imageUrl", image == null ? "" : image));
+        });
+        return out;
+    }
+
     @GetMapping("/{id}")
-    public ResponseEntity<Product> getProductById(@PathVariable Long id) {
-        Optional<Product> product = productRepository.findById(id);
-        return product.map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    public Product get(@PathVariable Long id) {
+        return products.findByIdAndActiveTrue(id).orElseThrow(() -> ApiException.notFound("This product isn't available"));
     }
 
-    // ── POST /api/products ─────────────────────────────────────────────
-    // Admin: add a new product
-    // Body: { "name": "...", "price": 2500, "category": "Women", "stock": 20, "emoji": "👗" }
-    @PostMapping
-    public ResponseEntity<Product> createProduct(@RequestBody Product product) {
-        Product saved = productRepository.save(product);
-        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
-    }
-
-    // ── PUT /api/products/{id} ─────────────────────────────────────────
-    // Admin: update an existing product
-    @PutMapping("/{id}")
-    public ResponseEntity<Product> updateProduct(
-            @PathVariable Long id,
-            @RequestBody Product updated
-    ) {
-        return productRepository.findById(id).map(existing -> {
-            if (updated.getName()     != null) existing.setName(updated.getName());
-            if (updated.getCategory() != null) existing.setCategory(updated.getCategory());
-            if (updated.getBrand()    != null) existing.setBrand(updated.getBrand());
-            if (updated.getBadge()    != null) existing.setBadge(updated.getBadge());
-            if (updated.getPrice()    != 0)    existing.setPrice(updated.getPrice());
-            if (updated.getOldPrice() != null) existing.setOldPrice(updated.getOldPrice());
-            // Update stock if provided
-            productRepository.save(existing);
-            return ResponseEntity.ok(existing);
-        }).orElse(ResponseEntity.notFound().build());
-    }
-
-    // ── DELETE /api/products/{id} ──────────────────────────────────────
-    // Admin: delete a product
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteProduct(@PathVariable Long id) {
-        if (!productRepository.existsById(id)) {
-            return ResponseEntity.notFound().build();
-        }
-        productRepository.deleteById(id);
-        return ResponseEntity.noContent().build();
+    private static boolean contains(String field, String term) {
+        return field != null && field.toLowerCase().contains(term);
     }
 }
