@@ -4,9 +4,9 @@ REST API for **DRIP**, an online store in Kenya. It serves the catalogue, takes 
 guests and signed-in customers, collects payment by **M-Pesa STK Push** or cash on
 delivery, and gives admins a dashboard for products, photos, orders and customers. It is
 built with Spring Boot 3 and serves the
-[DRIP storefront](https://github.com/briandungu/DRIP--ECOMMERCE-FRONTED).
+[DRIP storefront](https://github.com/briandungu/drip-store-frontend).
 
-[![Build](https://github.com/briandungu/DRIP---ECOMMERCE-BACKEND/actions/workflows/build.yml/badge.svg)](https://github.com/briandungu/DRIP---ECOMMERCE-BACKEND/actions/workflows/build.yml) ![Java](https://img.shields.io/badge/Java-17-orange) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.2-6DB33F) ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1)
+[![Build](https://github.com/briandungu/drip-store-backend/actions/workflows/build.yml/badge.svg)](https://github.com/briandungu/drip-store-backend/actions/workflows/build.yml) ![Java](https://img.shields.io/badge/Java-17-orange) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.2-6DB33F) ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1)
 
 ## Features
 
